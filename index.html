@@ -10,6 +10,24 @@
 @media(orientation:portrait) and (max-width:700px){#creator.open .creator-wrap{width:100vh;height:100vw;min-height:100vw;transform:rotate(90deg);transform-origin:top left;position:absolute;top:0;left:100vw;overflow:hidden}#creator.open .field-wrap{min-height:0}#creator.open .field svg{max-height:calc(100vw - 165px)}#creator.open .creator-top{padding-top:3px}#creator.open .orientation-note{display:inline}}
 @media(min-width:700px){.app{padding-left:24px;padding-right:24px}.hero{padding:30px}.bottom{bottom:14px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));border:1px solid var(--line);border-radius:18px}.field svg{max-height:70vh}}
 </style>
+<style>
+/* Prevent Safari's long-press text/image callouts and accidental selection.
+   Keep form fields selectable and editable. */
+html,body,button,.app,.bottom,.field,.creator-tools,.tool,.navbtn{
+  -webkit-touch-callout:none!important;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+  touch-action:manipulation;
+}
+img,svg{-webkit-touch-callout:none;-webkit-user-drag:none}
+input,textarea,select{
+  -webkit-user-select:text!important;
+  user-select:text!important;
+  touch-action:auto;
+}
+button{cursor:pointer;touch-action:manipulation;min-height:40px}
+</style>
 </head>
 <body>
 <div class="app">
