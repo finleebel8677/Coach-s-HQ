@@ -116,7 +116,7 @@ button{cursor:pointer;touch-action:manipulation;min-height:40px}
 <div class="creator-top"><div><div class="brand" style="font-size:18px">PLAY<span>CALL</span> <span style="color:#a2b0a8;font-size:11px;letter-spacing:1px">PLAY DESIGNER</span></div><span class="orientation-note">Rotate phone for best view</span></div><div class="row"><input id="playName" class="creator-name" value="New Play" aria-label="Play name"><button class="btn secondary small" id="closeCreate">Close</button><button class="btn small" id="savePlay">Save play</button></div></div>
 <div class="creator-tools"><button class="tool active" data-tool="select">↖ Select</button><button class="tool" data-tool="route">〰 Draw route</button><button class="tool" data-tool="block">↗ Block</button><button class="tool" data-tool="text">T Note</button><button class="tool" id="flipPlay">⇄ Flip</button><button class="tool" id="animatePlay">▶ Play</button><button class="tool" id="clearRoutes">Reset routes</button></div>
 <div class="field-wrap"><div class="field"><svg id="playField" viewBox="0 0 800 420" aria-label="Interactive football play field"><defs><marker id="routeArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c8f36a"/></marker><marker id="blockArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#75c8ff"/></marker></defs><rect width="800" height="420" fill="#17462d"/><g stroke="#c6ddc8" opacity=".25" stroke-width="2"><path d="M0 40H800M0 90H800M0 140H800M0 190H800M0 240H800M0 290H800M0 340H800M0 390H800"/><path d="M80 0V420M160 0V420M240 0V420M320 0V420M400 0V420M480 0V420M560 0V420M640 0V420M720 0V420"/></g><g id="routes"></g><g id="players"></g><g id="defense"></g><g id="notes"></g></svg></div></div>
-<div class="controlbar"><label>Formation <select id="formation"><option value="trips">Trips Right</option><option value="doubles">Doubles</option><option value="bunch">Bunch Right</option><option value="empty">Empty</option><option value="i">I-Formation</option></select></label><label>Personnel <select id="personnel"><option>11</option><option>12</option><option>21</option><option>10</option></select></label><label>Defense <select id="defenseType"><option value="4-3">4–3 Base</option><option value="3-4">3–4 Base</option><option value="nickel">Nickel</option><option value="cover2">Cover 2</option></select></label><button class="tool" id="addDefense">＋ Defense</button><button class="tool" id="undoRoute">Undo</button></div><div class="hint">Tap a player to select. Choose Draw route, then tap route points on the field. Select Note to place a coaching annotation.</div>
+<div class="controlbar"><label>Formation <select id="formation"><option value="trips">Trips Right</option><option value="doubles">Doubles</option><option value="bunch">Bunch Right</option><option value="empty">Empty</option><option value="i">I-Formation</option></select></label><label>Personnel <select id="personnel"><option>11</option><option>12</option><option>21</option><option>10</option></select></label><label>Defense <select id="defenseType"><option value="4-3">4–3 Base</option><option value="3-4">3–4 Base</option><option value="nickel">Nickel</option><option value="cover2">Cover 2</option></select></label><button class="tool" id="addDefense">＋ Defense</button><button class="tool" id="undoRoute">Undo</button></div><div class="hint" id="routeHint">Select a player first. Choose Draw route, then tap the field to draw from that player. Tap another player to start another route.</div>
 </div></div>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -143,7 +143,19 @@ function renderPlayers(){
     const labelNode=svgEl('text',{y:4,'text-anchor':'middle',fill:'#142018','font-size':10,'font-weight':900});
     labelNode.textContent=label;
     group.append(circle,labelNode);
-    group.addEventListener('click',function(event){event.stopPropagation();selected=i;renderPlayers();});
+    group.addEventListener('click',function(event){
+      event.stopPropagation();
+      if((tool==='route'||tool==='block') && selected!==null && selected!==i){
+        const activeRoute=routes[routes.length-1];
+        if(activeRoute && !activeRoute.done)activeRoute.done=true;
+      }
+      selected=i;
+      renderPlayers();
+      if(tool==='route'||tool==='block'){
+        const name=label;
+        $('#routeHint').textContent=name+' selected. Tap the field to draw the '+tool+'. Tap another player to start a new one.';
+      }
+    });
     g.append(group);
   });
 }
@@ -157,7 +169,45 @@ function closeCreator(){ $('#creator').classList.remove('open');$('#creator').se
 $('#openCreate').onclick=$('#createFromBook').onclick=openCreator;$('#closeCreate').onclick=closeCreator;
 $$('.tool[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;$$('.tool[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
 $('#formation').onchange=render;$('#defenseType').onchange=render;$('#addDefense').onclick=()=>{defenseVisible=!defenseVisible;render()};$('#flipPlay').onclick=()=>{flipped=!flipped;render()};
-field.addEventListener('click',e=>{const rect=field.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*800,y=(e.clientY-rect.top)/rect.height*420;if(tool==='route'||tool==='block'){let r=routes[routes.length-1];if(!r||r.kind!==tool||r.done){routes.push({kind:tool,points:[],done:false});r=routes[routes.length-1]}r.points.push({x:flipped?800-x:x,y});}else if(tool==='text'){let text=prompt('Coaching note');if(text)notes.push({x,y,text})}render()});
+function fieldPointFromEvent(event){
+  const point=field.createSVGPoint();
+  point.x=event.clientX;
+  point.y=event.clientY;
+  const matrix=field.getScreenCTM();
+  if(!matrix)return null;
+  const local=point.matrixTransform(matrix.inverse());
+  return {x:Math.max(0,Math.min(800,local.x)),y:Math.max(0,Math.min(420,local.y))};
+}
+function selectedPlayerPosition(){
+  if(selected===null)return null;
+  const position=offensePositions($('#formation').value)[selected];
+  if(!position||!position[1])return null;
+  return {x:position[1],y:position[2]};
+}
+field.addEventListener('click',e=>{
+  const point=fieldPointFromEvent(e);
+  if(!point)return;
+  const x=flipped?800-point.x:point.x;
+  const y=point.y;
+  if(tool==='route'||tool==='block'){
+    const start=selectedPlayerPosition();
+    if(!start){
+      $('#routeHint').textContent='Select an offensive player first, then tap the field to draw from that player.';
+      return;
+    }
+    let r=routes[routes.length-1];
+    if(!r||r.kind!==tool||r.done){
+      r={kind:tool,points:[{x:start.x,y:start.y}],done:false};
+      routes.push(r);
+    }
+    r.points.push({x:x,y:y});
+    $('#routeHint').textContent='Route started from '+offensePositions($('#formation').value)[selected][0]+'. Tap more points to shape it, or select another player to start a new route.';
+  }else if(tool==='text'){
+    const note=prompt('Coaching note');
+    if(note)notes.push({x:x,y:y,text:note});
+  }
+  render();
+});
 $('#clearRoutes').onclick=()=>{routes=[];notes=[];render()};$('#undoRoute').onclick=()=>{if(routes.length&&routes[routes.length-1].points.length)routes[routes.length-1].points.pop();else routes.pop();render()};
 $('#animatePlay').onclick=()=>{if(animating)return;animating=true;let g=$('#routes'),orig=g.style.opacity;g.style.opacity='.2';setTimeout(()=>{g.style.opacity=orig;animating=false},600)};
 function save(){let p={id:Date.now(),name:$('#playName').value.trim()||'Untitled Play',formation:$('#formation').value,personnel:$('#personnel').value,defense:$('#defenseType').value,routes,notes,created:new Date().toISOString()};saved.unshift(p);persist();closeCreator();renderBook();alert('Play saved to your Playbook on this device.')}
