@@ -132,7 +132,8 @@ const field=$('#playField'),NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e}
 let customFormations={};
 try{customFormations=JSON.parse(localStorage.getItem('playcall-formations')||'{}')||{}}catch(e){customFormations={}}
-let formationPositions=null,dragState=null,animating=false,animationFrame=0;
+let formationPositions=null,dragState=null,animationFrame=0;
+Object.keys(customFormations).forEach(name=>{const option=document.createElement('option');option.value='custom:'+name;option.textContent=name+' (Custom)';$('#formation').append(option)});
 function standardFormation(type){
  const base=[['LT',320,260],['LG',360,260],['C',400,260],['RG',440,260],['RT',480,260],['QB',400,315],['RB',400,355],['X',90,245],['Z',710,245],['H',570,245],['Y',520,295]];
  if(type==='doubles'){base[7]=['X',100,245];base[8]=['Z',700,245];base[9]=['H',220,245];base[10]=['Y',580,295]}
@@ -154,7 +155,7 @@ function renderPlayers(){
     const labelNode=svgEl('text',{y:4,'text-anchor':'middle',fill:'#142018','font-size':10,'font-weight':900});
     labelNode.textContent=label;
     group.append(circle,labelNode);
-    group.addEventListener('pointerdown',function(event){if(tool!=='select')return;event.preventDefault();event.stopPropagation();selected=i;dragState={index:i};try{group.setPointerCapture(event.pointerId)}catch(err){}renderPlayers();});
+    group.addEventListener('pointerdown',function(event){if(tool!=='select')return;event.preventDefault();event.stopPropagation();selected=i;dragState={index:i};try{group.setPointerCapture(event.pointerId)}catch(err){}});
     group.addEventListener('click',function(event){
       event.stopPropagation();
       if((tool==='route'||tool==='block') && selected!==null && selected!==i){
