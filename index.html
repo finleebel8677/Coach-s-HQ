@@ -198,7 +198,7 @@ function selectedPlayerPosition(){
   if(!position||!position[1])return null;
   return {x:position[1],y:position[2]};
 }
-field.addEventListener('pointermove',e=>{if(!dragState||tool!=='select')return;const p=fieldPointFromEvent(e);if(!p)return;if(!formationPositions)formationPositions=standardFormation($('#formation').value);const pos=formationPositions[dragState.index];pos[1]=flipped?800-p.x:p.x;pos[2]=p.y;renderPlayers()});
+field.addEventListener('pointermove',e=>{if(!dragState||tool!=='select')return;const p=fieldPointFromEvent(e);if(!p)return;if(!formationPositions)formationPositions=standardFormation($('#formation').value);const pos=formationPositions[dragState.index];pos[1]=flipped?800-p.x:p.x;pos[2]=p.y;const moving=$('#players').querySelector('[data-index="'+dragState.index+'"]');if(moving)moving.setAttribute('transform','translate('+(flipped?800-pos[1]:pos[1])+' '+pos[2]+')')});
 field.addEventListener('pointerup',()=>{dragState=null});field.addEventListener('pointercancel',()=>{dragState=null});
 field.addEventListener('click',e=>{
   const point=fieldPointFromEvent(e);
