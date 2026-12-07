@@ -116,7 +116,7 @@ button{cursor:pointer;touch-action:manipulation;min-height:40px}
 <div class="creator-top"><div><div class="brand" style="font-size:18px">PLAY<span>CALL</span> <span style="color:#a2b0a8;font-size:11px;letter-spacing:1px">PLAY DESIGNER</span></div><span class="orientation-note">Rotate phone for best view</span></div><div class="row"><input id="playName" class="creator-name" value="New Play" aria-label="Play name"><button class="btn secondary small" id="closeCreate">Close</button><button class="btn small" id="savePlay">Save play</button></div></div>
 <div class="creator-tools"><button class="tool active" data-tool="select">↖ Select</button><button class="tool" data-tool="route">〰 Draw route</button><button class="tool" data-tool="block">↗ Block</button><button class="tool" data-tool="text">T Note</button><button class="tool" id="flipPlay">⇄ Flip</button><button class="tool" id="animatePlay">▶ Play</button><button class="tool" id="clearRoutes">Reset routes</button></div>
 <div class="field-wrap"><div class="field"><svg id="playField" viewBox="0 0 800 420" aria-label="Interactive football play field"><defs><marker id="routeArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c8f36a"/></marker><marker id="blockArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#75c8ff"/></marker></defs><rect width="800" height="420" fill="#17462d"/><g stroke="#c6ddc8" opacity=".25" stroke-width="2"><path d="M0 40H800M0 90H800M0 140H800M0 190H800M0 240H800M0 290H800M0 340H800M0 390H800"/><path d="M80 0V420M160 0V420M240 0V420M320 0V420M400 0V420M480 0V420M560 0V420M640 0V420M720 0V420"/></g><g id="routes"></g><g id="players"></g><g id="defense"></g><g id="notes"></g></svg></div></div>
-<div class="controlbar"><label>Formation <select id="formation"><option value="trips">Trips Right</option><option value="doubles">Doubles</option><option value="bunch">Bunch Right</option><option value="empty">Empty</option><option value="i">I-Formation</option></select></label><label>Personnel <select id="personnel"><option>11</option><option>12</option><option>21</option><option>10</option></select></label><label>Defense <select id="defenseType"><option value="4-3">4–3 Base</option><option value="3-4">3–4 Base</option><option value="nickel">Nickel</option><option value="cover2">Cover 2</option></select></label><button class="tool" id="addDefense">＋ Defense</button><button class="tool" id="undoRoute">Undo</button></div><div class="hint" id="routeHint">Select a player first. Choose Draw route, then tap the field to draw from that player. Tap another player to start another route.</div>
+<div class="controlbar"><label>Formation <select id="formation"><option value="trips">Trips Right</option><option value="doubles">Doubles</option><option value="bunch">Bunch Right</option><option value="empty">Empty</option><option value="i">I-Formation</option></select></label><label>Personnel <select id="personnel"><option>11</option><option>12</option><option>21</option><option>10</option></select></label><label>Defense <select id="defenseType"><option value="4-3">4–3 Base</option><option value="3-4">3–4 Base</option><option value="nickel">Nickel</option><option value="cover2">Cover 2</option></select></label><button class="tool" id="addDefense">＋ Defense</button><button class="tool" id="undoRoute">Undo</button><button class="tool" id="saveFormation">Save formation</button></div><div class="hint" id="routeHint">Select a player first. Choose Draw route, then tap the field to draw from that player. Tap another player to start another route.</div>
 </div></div>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -130,7 +130,18 @@ window.addEventListener('error',e=>{showNotice('PlayCall hit an error: '+(e.mess
 window.addEventListener('unhandledrejection',e=>{showNotice('PlayCall could not complete an action. Reload the page and try again.');});
 const field=$('#playField'),NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e}
-function offensePositions(type){let base=[['LT',300,265],['LG',340,265],['C',380,265],['RG',420,265],['RT',460,265],['QB',380,310],['RB',430,330],['X',100,265],['Z',650,265],['H',520,265],['Y',470,265]];if(type==='doubles'){base[7]=['X',130,265];base[8]=['Z',650,265];base[9]=['H',250,265];base[10]=['Y',550,265]}if(type==='bunch'){base[8]=['Z',650,265];base[9]=['H',590,265];base[10]=['Y',630,285]}if(type==='empty'){base[6]=['RB',0,0];base[10]=['Y',560,265]}if(type==='i'){base[6]=['RB',380,350];base[9]=['FB',380,330];base[10]=['TE',480,265]}return base}
+let customFormations={};
+try{customFormations=JSON.parse(localStorage.getItem('playcall-formations')||'{}')||{}}catch(e){customFormations={}}
+let formationPositions=null,dragState=null,animating=false,animationFrame=0;
+function standardFormation(type){
+ const base=[['LT',320,260],['LG',360,260],['C',400,260],['RG',440,260],['RT',480,260],['QB',400,315],['RB',400,355],['X',90,245],['Z',710,245],['H',570,245],['Y',520,295]];
+ if(type==='doubles'){base[7]=['X',100,245];base[8]=['Z',700,245];base[9]=['H',220,245];base[10]=['Y',580,295]}
+ if(type==='bunch'){base[7]=['X',100,245];base[8]=['Z',690,245];base[9]=['H',630,230];base[10]=['Y',660,285]}
+ if(type==='empty'){base[6]=['S',250,245];base[9]=['H',570,245];base[10]=['Y',630,295]}
+ if(type==='i'){base[6]=['RB',400,365];base[9]=['FB',400,335];base[10]=['TE',520,295]}
+ return base;
+}
+function offensePositions(type){return formationPositions?formationPositions.map(p=>p.slice()):standardFormation(type)}
 function renderPlayers(){
   const g=$('#players');
   g.replaceChildren();
@@ -143,6 +154,7 @@ function renderPlayers(){
     const labelNode=svgEl('text',{y:4,'text-anchor':'middle',fill:'#142018','font-size':10,'font-weight':900});
     labelNode.textContent=label;
     group.append(circle,labelNode);
+    group.addEventListener('pointerdown',function(event){if(tool!=='select')return;event.preventDefault();event.stopPropagation();selected=i;dragState={index:i};try{group.setPointerCapture(event.pointerId)}catch(err){}renderPlayers();});
     group.addEventListener('click',function(event){
       event.stopPropagation();
       if((tool==='route'||tool==='block') && selected!==null && selected!==i){
@@ -168,7 +180,8 @@ function openCreator(){ $('#creator').classList.add('open');$('#creator').setAtt
 function closeCreator(){ $('#creator').classList.remove('open');$('#creator').setAttribute('aria-hidden','true')}
 $('#openCreate').onclick=$('#createFromBook').onclick=openCreator;$('#closeCreate').onclick=closeCreator;
 $$('.tool[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;$$('.tool[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
-$('#formation').onchange=render;$('#defenseType').onchange=render;$('#addDefense').onclick=()=>{defenseVisible=!defenseVisible;render()};$('#flipPlay').onclick=()=>{flipped=!flipped;render()};
+$('#formation').onchange=()=>{const v=$('#formation').value;formationPositions=v.startsWith('custom:')?(customFormations[v.slice(7)]||standardFormation('trips')).map(p=>p.slice()):null;render()};
+$('#saveFormation').onclick=()=>{const name=prompt('Name this formation');if(!name||!name.trim())return;if(!formationPositions)formationPositions=standardFormation($('#formation').value);customFormations[name.trim()]=formationPositions.map(p=>p.slice());try{localStorage.setItem('playcall-formations',JSON.stringify(customFormations))}catch(e){showNotice('Could not save formation on this device.');return}let o=[...$('#formation').options].find(x=>x.value==='custom:'+name.trim());if(!o){o=document.createElement('option');o.value='custom:'+name.trim();o.textContent=name.trim()+' (Custom)';$('#formation').append(o)}$('#formation').value='custom:'+name.trim();$('#routeHint').textContent='Saved custom formation: '+name.trim()};$('#defenseType').onchange=render;$('#addDefense').onclick=()=>{defenseVisible=!defenseVisible;render()};$('#flipPlay').onclick=()=>{flipped=!flipped;render()};
 function fieldPointFromEvent(event){
   const point=field.createSVGPoint();
   point.x=event.clientX;
@@ -184,6 +197,8 @@ function selectedPlayerPosition(){
   if(!position||!position[1])return null;
   return {x:position[1],y:position[2]};
 }
+field.addEventListener('pointermove',e=>{if(!dragState||tool!=='select')return;const p=fieldPointFromEvent(e);if(!p)return;if(!formationPositions)formationPositions=standardFormation($('#formation').value);const pos=formationPositions[dragState.index];pos[1]=flipped?800-p.x:p.x;pos[2]=p.y;renderPlayers()});
+field.addEventListener('pointerup',()=>{dragState=null});field.addEventListener('pointercancel',()=>{dragState=null});
 field.addEventListener('click',e=>{
   const point=fieldPointFromEvent(e);
   if(!point)return;
@@ -209,7 +224,24 @@ field.addEventListener('click',e=>{
   render();
 });
 $('#clearRoutes').onclick=()=>{routes=[];notes=[];render()};$('#undoRoute').onclick=()=>{if(routes.length&&routes[routes.length-1].points.length)routes[routes.length-1].points.pop();else routes.pop();render()};
-$('#animatePlay').onclick=()=>{if(animating)return;animating=true;let g=$('#routes'),orig=g.style.opacity;g.style.opacity='.2';setTimeout(()=>{g.style.opacity=orig;animating=false},600)};
+$('#animatePlay').onclick=()=>{
+ if(animating){cancelAnimationFrame(animationFrame);animating=false;$('#animatePlay').textContent='▶ Play';const b=$('#movingBall');if(b)b.remove();return}
+ const list=routes.filter(r=>r.points&&r.points.length>1);
+ if(!list.length){$('#routeHint').textContent='Draw at least one route before pressing Play.';return}
+ animating=true;$('#animatePlay').textContent='■ Stop';
+ const ball=svgEl('circle',{id:'movingBall',r:8,fill:'#fff',stroke:'#17231b','stroke-width':3});field.append(ball);
+ let index=0;
+ function playNext(){
+  if(!animating||index>=list.length){ball.remove();animating=false;$('#animatePlay').textContent='▶ Play';return}
+  const r=list[index++],coords=r.points.map(p=>[flipped?800-p.x:p.x,p.y]);
+  const d=coords.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
+  const path=svgEl('path',{d:d,fill:'none',stroke:'none'});field.append(path);
+  const length=path.getTotalLength();let start=null;
+  function frame(now){if(!animating){path.remove();return}if(start===null)start=now;const t=Math.min(1,(now-start)/1300);const p=path.getPointAtLength(length*t);ball.setAttribute('cx',p.x);ball.setAttribute('cy',p.y);if(t<1)animationFrame=requestAnimationFrame(frame);else{path.remove();playNext()}}
+  animationFrame=requestAnimationFrame(frame);
+ }
+ playNext();
+};
 function save(){let p={id:Date.now(),name:$('#playName').value.trim()||'Untitled Play',formation:$('#formation').value,personnel:$('#personnel').value,defense:$('#defenseType').value,routes,notes,created:new Date().toISOString()};saved.unshift(p);persist();closeCreator();renderBook();alert('Play saved to your Playbook on this device.')}
 $('#savePlay').onclick=save;
 function loadPlay(p){$('#playName').value=p.name;$('#formation').value=p.formation||'trips';$('#personnel').value=p.personnel||'11';$('#defenseType').value=p.defense||'4-3';routes=structuredClone(p.routes||[]);notes=structuredClone(p.notes||[]);openCreator()}
