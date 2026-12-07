@@ -78,7 +78,22 @@ window.addEventListener('unhandledrejection',e=>{showNotice('PlayCall could not 
 const field=$('#playField'),NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e}
 function offensePositions(type){let base=[['LT',300,265],['LG',340,265],['C',380,265],['RG',420,265],['RT',460,265],['QB',380,310],['RB',430,330],['X',100,265],['Z',650,265],['H',520,265],['Y',470,265]];if(type==='doubles'){base[7]=['X',130,265];base[8]=['Z',650,265];base[9]=['H',250,265];base[10]=['Y',550,265]}if(type==='bunch'){base[8]=['Z',650,265];base[9]=['H',590,265];base[10]=['Y',630,285]}if(type==='empty'){base[6]=['RB',0,0];base[10]=['Y',560,265]}if(type==='i'){base[6]=['RB',380,350];base[9]=['FB',380,330];base[10]=['TE',480,265]}return base}
-function renderPlayers(){const g=$('#players');g.replaceChildren();offensePositions($('#formation').value).forEach(([label,x,y],i)=>{if(!x)return;const group=svgEl('g',{class:'player', 'data-index':i,transform:`translate(${flipped?800-x:x} ${y})`,style:'cursor:pointer'});group.append(svgEl('circle',{r:16,fill:i<5?'#e8ece5':'#c8f36a',stroke:selected===i?'#ffb36a':'#17231b','stroke-width:selected===i?5:2}));const t=svgEl('text',{y:4,'text-anchor':'middle',fill:'#142018','font-size':10,'font-weight':900});t.textContent=label;group.append(t);group.addEventListener('click',e=>{e.stopPropagation();selected=i;renderPlayers()});g.append(group)})}
+function renderPlayers(){
+  const g=$('#players');
+  g.replaceChildren();
+  offensePositions($('#formation').value).forEach(function(position,i){
+    const label=position[0],x=position[1],y=position[2];
+    if(!x)return;
+    const px=flipped?800-x:x;
+    const group=svgEl('g',{'class':'player','data-index':i,transform:'translate('+px+' '+y+')',style:'cursor:pointer'});
+    const circle=svgEl('circle',{r:16,fill:i<5?'#e8ece5':'#c8f36a',stroke:selected===i?'#ffb36a':'#17231b','stroke-width':selected===i?5:2});
+    const labelNode=svgEl('text',{y:4,'text-anchor':'middle',fill:'#142018','font-size':10,'font-weight':900});
+    labelNode.textContent=label;
+    group.append(circle,labelNode);
+    group.addEventListener('click',function(event){event.stopPropagation();selected=i;renderPlayers();});
+    g.append(group);
+  });
+}
 function renderDefense(){const g=$('#defense');g.replaceChildren();if(!defenseVisible)return;let ds=$('#defenseType').value==='3-4'?[[270,200],[340,200],[420,200],[490,200],[220,170],[320,170],[440,170],[540,170],[270,130],[400,130],[530,130]]: [[270,200],[340,200],[420,200],[490,200],[240,160],[360,160],[440,160],[560,160],[280,120],[400,120],[520,120]];ds.forEach(([x,y],i)=>{let c=svgEl('circle',{cx:flipped?800-x:x,cy:y,r:14,fill:'#ffb36a',stroke:'#4d2713','stroke-width':2});let t=svgEl('text',{x:flipped?800-x:x,y:y+4,'text-anchor':'middle',fill:'#2b1b10','font-size':10,'font-weight':900});t.textContent=i<4?'DL':i<8?'LB':'DB';g.append(c,t)})}
 function renderRoutes(){const g=$('#routes');g.replaceChildren();routes.forEach((r,i)=>{let pts=r.points.map(p=>[(flipped?800-p.x:p.x),p.y].join(',')).join(' ');g.append(svgEl('polyline',{points:pts,fill:'none',stroke:r.kind==='block'?'#75c8ff':'#c8f36a','stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round','marker-end':r.kind==='block'?'url(#blockArrow)':'url(#routeArrow)'}))})}
 function renderNotes(){const g=$('#notes');g.replaceChildren();notes.forEach(n=>{let t=svgEl('text',{x:flipped?800-n.x:n.x,y:n.y,fill:'#fff',stroke:'#16231b','stroke-width':3,'paint-order':'stroke','font-size':16,'font-weight':800});t.textContent=n.text;g.append(t)})}
